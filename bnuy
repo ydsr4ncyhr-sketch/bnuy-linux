@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+m(){ printf '################# MALFUNCTION %s #################\n' "$1" >&2; exit 1; }
+d=$(dirname "$(readlink -f "$0")")
+c="$d/Bnuy Plaza Client"
+u=$HOME/.local/share/madwine/umu/umu/umu-run
+[ -x "$u" ] || m 3
+getent hosts www.rbolock.tk | grep -q 127.0.0.1 || m 4
+[ "$(sysctl -n net.ipv4.ip_unprivileged_port_start)" -le 80 ] || m 5
+export WINEPREFIX="$d/prefix" PROTONPATH=$HOME/.local/share/madwine/proton/GE-Proton11-5-x86_64 GAMEID=umu-default
+cd "$c"
+exec "$u" "$c/LaunchClient.exe" >"$d/wine.log" 2>&1

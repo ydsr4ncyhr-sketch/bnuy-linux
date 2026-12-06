@@ -1,0 +1,57 @@
+--- /dev/null
++++ b/www/assetdelivery/v3/assets/batch.php
+@@ -0,0 +1,54 @@
++<?php
++date_default_timezone_set('UTC');
++header('Content-Type: application/json');
++
++$h = 'assetdelivery.rbolock.tk';
++$d = __DIR__ . '/../../../bnuylocal/';
++$b = file_get_contents('php://input');
++if (strlen($b) >= 2 && ord($b[0]) === 0x1f && ord($b[1]) === 0x8b) {
++    $x = @gzdecode($b);
++    if ($x !== false) $b = $x;
++}
++@file_put_contents(__DIR__ . '/v3batch.log', date('c') . ' ' . $b . "\n", FILE_APPEND);
++
++$j = json_decode($b, true, 512, JSON_BIGINT_AS_STRING);
++if (!is_array($j)) {
++    http_response_code(400);
++    die('{"assets":[]}');
++}
++$l = isset($j['assets']) ? $j['assets'] : $j;
++
++$o = array();
++foreach ($l as $r) {
++    $q = isset($r['requestId']) ? (string)$r['requestId'] : '0';
++    $i = isset($r['asset']['assetId']) ? (string)$r['asset']['assetId'] : (isset($r['assetId']) ? (string)$r['assetId'] : '');
++    $v = isset($r['version']['pinned']['versionNumber']) ? (string)$r['version']['pinned']['versionNumber'] : '';
++    $f = '';
++    if (preg_match('/^[0-9]+$/', $i)) {
++        if ($v !== '' && is_file($d . $i . '_' . $v . '.rbxm')) $f = $i . '_' . $v . '.rbxm';
++        elseif (is_file($d . $i . '.rbxm')) $f = $i . '.rbxm';
++    }
++    if ($f === '' && preg_match('/^[0-9]+$/', $i) && is_file($d . '.allow_remote')) {
++        $u = 'https://' . $h . '/v1/asset/?id=' . $i . ($v !== '' ? '&version=' . $v : '');
++        $o[] = array('requestId' => $q, 'location' => $u, 'assetFormat' => 'source', 'locations' => array(array('assetFormat' => 'source', 'location' => $u)), 'isArchived' => false, 'IsHashDynamic' => false, 'IsCopyrightProtected' => false);
++        continue;
++    }
++    if ($f === '') {
++        @file_put_contents(__DIR__ . '/v3batch.log', date('c') . " MISS $i v$v\n", FILE_APPEND);
++        $o[] = array('requestId' => $q, 'errors' => array(array('code' => 404, 'message' => 'NotFound')));
++        continue;
++    }
++    $u = 'https://' . $h . '/bnuylocal/' . $f;
++    $o[] = array(
++        'requestId' => $q,
++        'location' => $u,
++        'assetFormat' => 'source',
++        'locations' => array(array('assetFormat' => 'source', 'location' => $u)),
++        'isArchived' => false,
++        'IsHashDynamic' => false,
++        'IsCopyrightProtected' => false,
++    );
++}
++
++http_response_code(200);
++echo json_encode(array('assets' => $o));

@@ -1,0 +1,78 @@
+--- a/conf/httpd.conf
++++ b/conf/httpd.conf
+@@ -24,7 +24,7 @@
+ 
+ # KeepAliveTimeout: Number of seconds to wait for the next request from the
+ # same client on the same connection.
+-KeepAliveTimeout 15
++KeepAliveTimeout 3
+ 
+ 
+ # UseCanonicalName: Determines how Apache constructs self-referencing 
+@@ -56,6 +56,10 @@
+     Require all denied
+ </FilesMatch>
+ 
++<DirectoryMatch "(?i)/DO_NOT_SHARE">
++    Require all denied
++</DirectoryMatch>
++
+ 
+ 
+ 
+@@ -246,12 +250,13 @@
+ # ****************************************************************************************************************
+ # OTHERS CONFIG
+ 
+-<IfModule !mpm_netware_module>
+-<IfModule !mpm_winnt_module>
+ <IfModule mpm_winnt_module>
+-    ThreadsPerChild      150
++    ThreadsPerChild      250
+     MaxConnectionsPerChild 0
+ </IfModule>
++
++<IfModule !mpm_netware_module>
++<IfModule !mpm_winnt_module>
+ User daemon
+ Group daemon
+ </IfModule>
+@@ -313,6 +318,8 @@
+ <IfModule ssl_module>
+ 	SSLRandomSeed startup builtin
+ 	SSLRandomSeed connect builtin
++	SSLSessionCache "shmcb:logs/ssl_scache(512000)"
++	SSLSessionCacheTimeout 300
+ </IfModule>
+ 
+ # ****************************************************************************************************************
+@@ -672,6 +679,7 @@
+ 	</Directory>
+ 	RewriteEngine On
+ 	RewriteRule ^/v1/assets/batch/?$ /assetdelivery/v1/assets/batch.php [QSA,L]
++	RewriteRule ^/v3/assets/batch/?$ /assetdelivery/v3/assets/batch.php [QSA,L]
+ 	RewriteRule ^/[Aa]sset/?$ /v1/asset.php [QSA,L]
+ 	RewriteRule ^/v1/asset/?$ /v1/asset.php [QSA,L]
+ 	RewriteRule ^/v1/asset/(.+)$ /v1/asset.php?id=$1 [QSA,L]
+@@ -692,6 +700,7 @@
+ 	</Directory>
+ 	RewriteEngine On
+ 	RewriteRule ^/v1/assets/batch/?$ /assetdelivery/v1/assets/batch.php [QSA,L]
++	RewriteRule ^/v3/assets/batch/?$ /assetdelivery/v3/assets/batch.php [QSA,L]
+ 	RewriteRule ^/[Aa]sset/?$ /v1/asset.php [QSA,L]
+ 	RewriteRule ^/v1/asset/?$ /v1/asset.php [QSA,L]
+ 	RewriteRule ^/v1/asset/(.+)$ /v1/asset.php?id=$1 [QSA,L]
+@@ -1500,8 +1509,8 @@
+ 		Options +FollowSymLinks
+ 		Require all granted
+ 	</Directory>
+-</VirtualHost>
+-AcceptFilter http none
+-AcceptFilter https none
+-EnableSendfile Off
+-EnableMMAP Off
++</VirtualHost>
++AcceptFilter http none
++AcceptFilter https none
++EnableSendfile Off
++EnableMMAP Off

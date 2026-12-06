@@ -1,0 +1,52 @@
+--- a/www/v1/asset.php
++++ b/www/v1/asset.php
+@@ -587,17 +587,21 @@
+ // cached from back when Roblox still made them. Those pieces are BC
+ // compressed and ours are RGBA8; one texture is never built from both,
+ // so such a texture is left exactly as it behaved before.
++function tpk_rep_slot($rep) {
++    $f = base64_decode($rep['fidelity']);
++    if (strlen($f) < 1) return -1;
++    return (isset($rep['majorVersion']) && (string)$rep['majorVersion'] === '7') ? ord($f[0]) >> 5 : ord($f[0]) & 0x3f;
++}
++
+ function hasRealPackPieces($cacheDir, $id, $contentRepList) {
+     $reps = json_decode(base64_decode($contentRepList), true);
+     if (!is_array($reps) || !isset($reps[0]['fidelity'])) return false;
+-    $fid = base64_decode($reps[0]['fidelity']);
+-    if (strlen($fid) < 1) return false;
+-    $slot = ord($fid[0]) & 0x3f;
++    $slot = tpk_rep_slot($reps[0]);
++    if ($slot < 0) return false;
+     foreach (glob($cacheDir . $id . "-BASE64_*") ?: array() as $path) {
+         $rep = json_decode(base64_decode(substr($path, strpos($path, "-BASE64_") + 8)), true);
+         if (!is_array($rep) || !isset($rep[0]['format'], $rep[0]['fidelity']) || $rep[0]['format'] !== 'ktx2') continue;
+-        $f = base64_decode($rep[0]['fidelity']);
+-        if (strlen($f) < 1 || (ord($f[0]) & 0x3f) !== $slot) continue;
++        if (tpk_rep_slot($rep[0]) !== $slot) continue;
+         if (file_get_contents($path, false, null, 0, 7) === "\xabKTX 20") return true;
+     }
+     return false;
+@@ -772,6 +776,13 @@
+     die('{"errors":[{"code":500,"message":"Server configuration error."}]}');
+ }
+ 
++$fb = $docRoot . "/ForbiddenAssets/" . $id;
++if (is_file($fb) && time() - filemtime($fb) < 604800) {
++    ob_end_clean();
++    http_response_code(403);
++    die('{"errors":[{"code":1,"message":"User is not authorized to access Asset."}]}');
++}
++
+ $TheAssetData = fetchFromRoblox(
+     $id, $version, $contentRepList, $doNotFallback, $assetResolutionMode,
+     $acceptHeader, $placeIdToImpersonate,
+@@ -782,6 +793,8 @@
+ if ($TheAssetData === '##FORBIDDEN##') {
+     ob_end_clean();
+     error_log("asset.php: asset id=$id is private or moderated (403).");
++    @mkdir(dirname($fb), 0755, true);
++    @touch($fb);
+     http_response_code(403);
+     die('{"errors":[{"code":1,"message":"User is not authorized to access Asset."}]}');
+ }

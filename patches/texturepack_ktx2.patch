@@ -1,0 +1,49 @@
+--- a/www/v1/texturepack_ktx2.php
++++ b/www/v1/texturepack_ktx2.php
+@@ -240,9 +240,11 @@
+     $reps = json_decode(base64_decode($contentRepList), true);
+     if (!is_array($reps)) return null;
+     $fidelity = null;
++    $mv = '';
+     foreach ($reps as $rep) {
+         if (isset($rep['format'], $rep['fidelity']) && $rep['format'] === 'ktx2') {
+             $fidelity = base64_decode($rep['fidelity']);
++            $mv = isset($rep['majorVersion']) ? (string)$rep['majorVersion'] : '';
+             break;
+         }
+     }
+@@ -250,18 +252,24 @@
+ 
+     $b0 = ord($fidelity[0]);
+     $b1 = ord($fidelity[1]);
+-    $slot = $b0 & 0x3f;
+-    if ($slot > 2) return null;
+-
+     $parts = tpk_parts();
+-    if ($b1 === 2) {
+-        $packIndex = null;                       // whole chain
+-    } elseif ($b1 === 1) {
+-        $packIndex = 3;
++    if ($mv === '7') {
++        if (strlen($fidelity) !== 2) return null;
++        $slot = $b0 >> 5;
++        if ($slot > 2) return null;
++        $packIndex = null;
+     } else {
+-        $tier = $b0 >> 6;
+-        if ($tier < 1) return null;
+-        $packIndex = $tier - 1;
++        $slot = $b0 & 0x3f;
++        if ($slot > 2) return null;
++        if ($b1 === 2) {
++            $packIndex = null;                       // whole chain
++        } elseif ($b1 === 1) {
++            $packIndex = 3;
++        } else {
++            $tier = $b0 >> 6;
++            if ($tier < 1) return null;
++            $packIndex = $tier - 1;
++        }
+     }
+ 
+     $chain = tpk_slot_chain($packPath, $slot);

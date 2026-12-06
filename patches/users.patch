@@ -1,0 +1,11 @@
+--- a/www/users/v1/users.php
++++ b/www/users/v1/users.php
+@@ -23,7 +23,7 @@
+     $authedPath = substr($uri, strlen('/v1/users/authenticated'));
+ 
+     // GET /v1/users/authenticated
+-    if ($authedPath === '' || $authedPath === '/') {
++    if ($authedPath === '' || $authedPath === '/' || $authedPath === false) {
+         if (!$user) {
+             http_response_code(401);
+             die('{"errors":[{"code":0,"message":"Authentication cookie is empty"}]}');
