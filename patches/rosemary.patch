@@ -1,0 +1,131 @@
+diff --git a/crates/metal/src/encoder/blit.rs b/crates/metal/src/encoder/blit.rs
+index 26ed40b..c9db3da 100644
+--- a/crates/metal/src/encoder/blit.rs
++++ b/crates/metal/src/encoder/blit.rs
+@@ -549,6 +549,48 @@ pub(super) unsafe extern "C" fn copy_texture_to_texture(
+     command.retain(destination);
+ }
+ 
++#[allow(clippy::too_many_arguments)]
++pub(super) unsafe extern "C" fn copy_levels(
++    r: Id,
++    c: Sel,
++    a: Id,
++    i: u64,
++    l: u64,
++    b: Id,
++    j: u64,
++    k: u64,
++    n: u64,
++    m: u64,
++) {
++    if a.is_null() || b.is_null() {
++        return;
++    }
++    let (x, y) = unsafe {
++        (
++            &object::body_ref::<Texture>(a).image,
++            &object::body_ref::<Texture>(b).image,
++        )
++    };
++    let f = |s: u64, n: u64, h: u32| s.checked_add(n).is_some_and(|e| e <= u64::from(h));
++    if !f(i, n, x.layers) || !f(j, n, y.layers) || !f(l, m, x.levels) || !f(k, m, y.levels) {
++        return gpu::trace("################# MALFUNCTION 17 #################".to_string());
++    }
++    let o = || MtlOrigin { x: 0, y: 0, z: 0 };
++    for q in 0..m {
++        let [width, height, depth] = x
++            .level_extent((l + q) as u32 + x.base_level)
++            .map(u64::from);
++        for p in 0..n {
++            let z = MtlSize {
++                width,
++                height,
++                depth,
++            };
++            unsafe { copy_texture_to_texture(r, c, a, i + p, l + q, o(), z, b, j + p, k + q, o()) };
++        }
++    }
++}
++
+ /// `-generateMipmapsForTexture:`: a chain of halving blits, which is what
+ /// Metal's own implementation does for a colour texture.
+ pub(super) unsafe extern "C" fn generate_mipmaps(receiver: Id, _sel: Sel, texture: Id) {
+diff --git a/crates/metal/src/encoder/mod.rs b/crates/metal/src/encoder/mod.rs
+index 3b2d949..6716d04 100644
+--- a/crates/metal/src/encoder/mod.rs
++++ b/crates/metal/src/encoder/mod.rs
+@@ -965,6 +965,8 @@ pub(crate) fn install() {
+             c"v24@0:8I16I20";
+         "copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:"
+             => copy_texture_to_texture, c"v144@0:8@16Q24Q32{MTLOrigin=QQQ}40{MTLSize=QQQ}64@88Q96Q104{MTLOrigin=QQQ}112";
++        "copyFromTexture:sourceSlice:sourceLevel:toTexture:destinationSlice:destinationLevel:sliceCount:levelCount:"
++            => copy_levels, c"v80@0:8@16Q24Q32@40Q48Q56Q64Q72";
+         "generateMipmapsForTexture:" => generate_mipmaps, c"v24@0:8@16";
+         "synchronizeResource:" => synchronize_resource, c"v24@0:8@16";
+         "synchronizeTexture:slice:level:" => crate::no_op, c"v40@0:8@16Q24Q32";
+diff --git a/crates/metal/src/tests.rs b/crates/metal/src/tests.rs
+index b1ff46c..cb46603 100644
+--- a/crates/metal/src/tests.rs
++++ b/crates/metal/src/tests.rs
+@@ -2431,6 +2431,60 @@ fn replaced_texels_reach_the_next_command_buffer() {
+     }
+ }
+ 
++#[test]
++fn copy_levels_round_trip() {
++    isolate_metal_fixture!();
++    let Some(d) = gpu_device() else {
++        return;
++    };
++    const N: u64 = 4;
++    let g = gpu_of(d).expect("a Vulkan device");
++    let t = |k, n, l, s| {
++        resource::new_texture(
++            g,
++            resource::TextureDescriptor {
++                texture_type: k,
++                pixel_format: 70,
++                width: n,
++                height: n,
++                depth: 1,
++                mipmap_level_count: l,
++                sample_count: 1,
++                array_length: s,
++                storage_mode: 0,
++                usage: gpu::USAGE_SHADER_READ,
++            },
++        )
++    };
++    let (a, b, c) = (t(2, N, 1, 1), t(3, N * 2, 2, 2), t(2, N, 1, 1));
++    let w: Vec<u8> = (0..N * N * 4).map(|x| x as u8 + 1).collect();
++    let s = objc::sel::get(
++        "copyFromTexture:sourceSlice:sourceLevel:toTexture:destinationSlice:destinationLevel:sliceCount:levelCount:",
++    );
++    unsafe {
++        replace_region(a, [0, 0, N, N], &w, N * 4);
++        let r = new_buffer(d, std::ptr::null(), w.len(), 0);
++        let q = new_command_queue(d, std::ptr::null());
++        let k = send(q, "commandBuffer");
++        let e = send(k, "blitCommandEncoder");
++        let m = objc::object::class_of(e)
++            .and_then(|x| x.method(s))
++            .expect("the selector is registered");
++        #[allow(clippy::type_complexity)]
++        let f: unsafe extern "C" fn(Id, Sel, Id, u64, u64, Id, u64, u64, u64, u64) =
++            std::mem::transmute(m.implementation());
++        f(e, s, a, 0, 0, b, 1, 1, 1, 1);
++        f(e, s, b, 1, 1, c, 0, 0, 1, 1);
++        f(e, s, b, 1, 1, c, 0, 0, 2, u64::MAX);
++        copy_texture_to_buffer(e, c, r, N);
++        send_void(e, "endEncoding");
++        send_void(k, "commit");
++        send_void(k, "waitUntilCompleted");
++        let o = object::body::<resource::Buffer>(r).inner.contents;
++        assert_eq!(std::slice::from_raw_parts(o, w.len()), w.as_slice());
++    }
++}
++
+ /// `-getBytes:` reads back what `-replaceRegion:` wrote, without a command
+ /// buffer in between, and lays the rows out at the guest's stride.
+ #[test]

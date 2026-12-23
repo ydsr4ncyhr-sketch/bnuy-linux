@@ -1,5 +1,32 @@
 dm me if u find any issues i'll respond when i can
 
+## rosemary (use this one)
+
+runs the mac client through [Rosemary](https://github.com/microlift/rosemary) instead of mocktail. same version as the server (0.712) and no mocktail. thank god
+
+u need everything in requirements below EXCEPT mocktail, + `git`, `cargo`, and `unzip` cause it builds rosemary from source
+
+1. do steps 1, 3, 5, and 6 of the setup below. skip 2 and 4, those are mocktail's
+2. run this once. it makes the proxy's certificate, downloads the mac client straight from roblox, then patches and builds rosemary. takes a few minutes:
+   ```
+   ./setup-rosemary.sh
+   ```
+3. play:
+   ```
+   ./launch-rosemary.sh
+   ```
+4. when ur done:
+   ```
+   ./stop-rosemary.sh
+   ```
+   closing the window is NOT enough, apache stays up and listens on ur whole network
+
+everything it makes goes in `rosemary/`. log is `rosemary/client.log`. if it breaks, delete `rosemary/` and run setup again
+
+- `patches/rosemary.patch` adds a metal texture copy rosemary doesn't have. without it the client dies after 2 seconds
+- DON'T force opengl to get around that, all ur meshes go grey
+- error 260 means the client didn't get the server's settings. use the launch script, don't start the client yourself
+
 ## requirements
 
 - x86_64 linux with a vulkan gpu
@@ -8,7 +35,7 @@ dm me if u find any issues i'll respond when i can
 - `python3` with `cryptography`, `node`, `openssl`, `curl`, and `ss`
 - `Bnuy-Plaza-Client.zip` from this repo's releases
 
-## setup
+## setup (mocktail)
 
 1. clone the repo and extract `Bnuy-Plaza-Client.zip` into it, so `Bnuy Plaza Client/` sits next to `launch-render-check.sh`.
 2. start mocktail (i know mocktail's ass I hate it too) once on its own so it downloads its engine. This setup is built for payload 3222 (engine 2.742.0.1059), which lands in `~/.local/share/mocktail/payloads/3222-a67a91ef96c700c0730acd36a250c2f93cfafbc1/`. leave `updates.automatic: true` in `~/.config/mocktail/config.yaml`.
@@ -30,7 +57,7 @@ dm me if u find any issues i'll respond when i can
    touch "Bnuy Plaza Client/webserver/apache/www/bnuylocal/.allow_remote"
    ```
 
-## run
+## run (mocktail)
 
 ```
 ./launch-render-check.sh

@@ -4,8 +4,11 @@ F={"DFIntDebugFRMQualityLevelOverride":"1","FIntDebugFRMQualityLevelOverride":"1
    "DFFlagDebugForceDeferredSignalBehavior":"True","FFlagDebugForceDeferredSignalBehavior":"True",
    "FFlagFileMeshToChunks2":"False","DFFlagFileMeshToChunks2":"False",
    "FFlagMeshCompression":os.environ.get("BNUY_V7","False"),"DFFlagMeshCompression":os.environ.get("BNUY_V7","False")}
-V={"version":"0.749.0.7491426","clientVersionUpload":"version-b1d67a8b6a484cff","bootstrapperVersion":""}
+V=dict(zip(("version","clientVersionUpload","bootstrapperVersion"),os.environ.get("BNUY_MAC","0.749.0.7491426,version-b1d67a8b6a484cff,").split(",")))
 M={}
+if os.environ.get("BNUY_MBASE"):
+    with open(os.environ["BNUY_MBASE"],encoding="utf-8") as f: M=json.loads(f.read().split("?>",1)[1])["applicationSettings"]
+M.update(json.loads(os.environ.get("BNUY_MFLAGS","{}")))
 import hashlib,subprocess
 from cryptography import x509
 from cryptography.x509.oid import NameOID
